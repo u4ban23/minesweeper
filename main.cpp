@@ -8,9 +8,9 @@ constexpr int WINDOW_WIDTH = 600;
 constexpr  int WINDOW_HEIGHT = 600;
 
 std::random_device rd;
-std::mt19937 gen(rd());
+static std::mt19937 gen(rd());
 
-int randint(int min, int max) {
+static int randint(const int min, const int max) {
     std::uniform_int_distribution<int> distribution(min, max);
     return distribution(gen);
 }
@@ -24,7 +24,7 @@ private:
     int board[rows][columns] = {0};
     int frontBoard[rows][columns] = {0};
 
-    const int bombCount = 80;
+    const int bombCount = 2;
     SDL_Texture *squareTexture = nullptr;
     SDL_Texture *selectedSquareTexture = nullptr;
     SDL_Texture *bombTexture = nullptr;
@@ -35,7 +35,8 @@ private:
 
 public:
     SDL_Renderer *renderer;
-    Board(SDL_Renderer* renderer) : renderer(renderer) {
+
+    explicit Board(SDL_Renderer* renderer) : renderer(renderer) {
         SDL_Surface* squareImage = IMG_Load("resources/square.png");
         SDL_Surface* selectedSquareImage = IMG_Load("resources/squareSelected.png");
         SDL_Surface* bombImage = IMG_Load("resources/bomb.png");
@@ -86,7 +87,7 @@ public:
 
     int win =0;
 
-    void render() {
+    void render() const {
         if (win==0) {
             for (int row = 0; row<rows; row++) {
                 for (int column = 0; column<columns; column++) {
@@ -113,15 +114,15 @@ public:
         }
     }
 
-    void deleteZeros(int row, int column) {
+    void deleteZeros(const int row, const int column) {
         if (frontBoard[row][column] == -1) return;
         frontBoard[row][column] = -1;
         if (board[row][column] != -0) return;
 
         for (int dy = -1; dy<=1; dy++) {
             for (int dx = -1; dx<=1; dx++) {
-                int nx = row + dx;
-                int ny = column + dy;
+                const int nx = row + dx;
+                const int ny = column + dy;
 
                 if (0<=nx && nx<rows &&
                     0<=ny && ny<columns) {
@@ -143,21 +144,44 @@ public:
                     frontBoard[row][column] != 2) {
 
                     frontBoard[row][column] = 1;
-                    if (mouseBtn & SDL_BUTTON_LMASK) deleteZeros(row, column);
-                    if (mouseBtn & SDL_BUTTON_RMASK) frontBoard[row][column] = 2;
-
-                } else if (frontBoard[row][column] != 2 && frontBoard[row][column] != -1) {
+                    }
+                else if (frontBoard[row][column] != 2 && frontBoard[row][column] != -1) {
                     frontBoard[row][column] = 0;
                 }
             }
         }
     }
 
+    void checkEvent(const SDL_Event &event) {
+        if (event.type != SDL_EVENT_MOUSE_BUTTON_DOWN) return;
+
+        const int column = static_cast<int>(event.button.x) / squareSize;
+        const int row = static_cast<int>(event.button.y) / squareSize;
+
+        if (row<0 || row>=rows || column <0 || column>=columns) return;
+
+        if (event.button.button == SDL_BUTTON_LEFT) {
+            if (frontBoard[row][column] == 2 || frontBoard[row][column] == -1) return;
+            if (frontBoard[row][column] == -1) {
+                win = -1;
+                frontBoard[row][column] = -1;
+            }
+            else deleteZeros(row, column);
+        };
+
+        if (event.button.button == SDL_BUTTON_RIGHT) {
+            if (frontBoard[row][column] == -1) return;
+            if (frontBoard[row][column] == 2) frontBoard[row][column] = 0;
+            else frontBoard[row][column] = 2;;
+        }
+
+    }
+
     void spawnBombs() {
         int counter = bombCount;
         while (counter>0) {
-            int bombPosX = randint(0, columns-1);
-            int bombPosY = randint(0, rows-1);
+            const int bombPosX = randint(0, columns-1);
+            const int bombPosY = randint(0, rows-1);
 
             if (board[bombPosX][bombPosY] != - 1) {
                 board[bombPosX][bombPosY] = -1;
@@ -197,20 +221,18 @@ public:
 
     void victory() {
         int checkWin = 0;
-        SDL_FRect dest = {0,0, static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)};
+        constexpr SDL_FRect dest = {.x = 0,.y = 0, .w = static_cast<float>(WINDOW_WIDTH), .h = static_cast<float>(WINDOW_HEIGHT)};
         for (int row = 0; row<rows; row++) {
             for (int column = 0; column<columns; column++) {
                 if (frontBoard[row][column] == -1 && board[row][column] == -1) win = -1;
-                else if ((frontBoard[row][column] == 2 || frontBoard[row][column] == -1) && board[row][column] != -1) {
-                    checkWin++;
-                    if (checkWin == rows*columns) win = 1;
-                }
+                else if (frontBoard[row][column] == 2) checkWin++;
+                else if (frontBoard[row][column] == -1) checkWin++;
+                if (checkWin == rows*columns) win = 1;
             }
         }
 
         if (win == 1) SDL_RenderTexture(renderer, victoryScreenTexture, nullptr, &dest);
         else if (win == -1) SDL_RenderTexture(renderer, lossScreenTexture, nullptr, &dest);
-
     }
 };
 
@@ -256,7 +278,7 @@ public:
 
     bool isValid() const { return window != nullptr && renderer != nullptr; }
 
-    void draw() {
+    void draw() const {
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
 
@@ -265,6 +287,7 @@ public:
         board->drawFrontBoard();
         board->victory();
     }
+
     void run() {
         SDL_Event event;
         while (running) {
@@ -274,6 +297,7 @@ public:
                 if (event.type == SDL_EVENT_QUIT) {
                     running = false;
                 }
+                board->checkEvent(event);
             }
             if (keys[SDL_SCANCODE_R] && board->win !=0) board = new Board(renderer);
             draw();
