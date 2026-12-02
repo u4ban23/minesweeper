@@ -24,7 +24,8 @@ private:
     int board[rows][columns] = {0};
     int frontBoard[rows][columns] = {0};
 
-    const int bombCount = 2;
+
+    const int bombCount = 200;
     SDL_Texture *squareTexture = nullptr;
     SDL_Texture *selectedSquareTexture = nullptr;
     SDL_Texture *bombTexture = nullptr;
@@ -78,14 +79,14 @@ public:
         // loss screen image
         lossScreenTexture = SDL_CreateTextureFromSurface(renderer, lossScreenImage);
         SDL_DestroySurface(lossScreenImage);
-
-        spawnBombs();
     }
     ~Board() {
         if (squareTexture != nullptr) SDL_DestroyTexture(squareTexture);
     }
 
     int win =0;
+    int firstMove[2];
+    bool isFirstMove = true;
 
     void render() const {
         if (win==0) {
@@ -127,7 +128,7 @@ public:
                 if (0<=nx && nx<rows &&
                     0<=ny && ny<columns) {
                     deleteZeros(nx, ny);
-                }
+                    }
             }
         }
     }
@@ -160,10 +161,19 @@ public:
         if (row<0 || row>=rows || column <0 || column>=columns) return;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
+            firstMove[0] = row;
+            firstMove[1] = column;
+            if (isFirstMove) {
+                isFirstMove = false;
+                std::cout << "First move " << firstMove[0] << " " << firstMove[1] << std::endl;
+                spawnBombs();
+                drawBoard();
+            }
             if (frontBoard[row][column] == 2 || frontBoard[row][column] == -1) return;
             if (frontBoard[row][column] == -1) {
                 win = -1;
                 frontBoard[row][column] = -1;
+
             }
             else deleteZeros(row, column);
         };
@@ -181,15 +191,14 @@ public:
         while (counter>0) {
             const int bombPosX = randint(0, columns-1);
             const int bombPosY = randint(0, rows-1);
-
+            if (bombPosX == firstMove[1] && bombPosY == firstMove[0] && isFirstMove) {std::cout<<"min";continue;}
             if (board[bombPosX][bombPosY] != - 1) {
                 board[bombPosX][bombPosY] = -1;
                 counter--;
-            } else {
-                continue;
-            }
+            } else continue;
         }
     }
+
 
     void drawBoard() {
         for (int row = 0; row<rows; row++) {
@@ -281,8 +290,8 @@ public:
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
 
+        // std::cout<<board->isFirstMove<< std::endl;
         board->render();
-        board->drawBoard();
         board->drawFrontBoard();
         board->victory();
     }
@@ -298,7 +307,8 @@ public:
                 }
                 board->checkEvent(event);
             }
-            if (keys[SDL_SCANCODE_R] && board->win !=0) board = new Board(renderer);
+            // && board->win !=0
+            if (keys[SDL_SCANCODE_R]) board = new Board(renderer);
             draw();
             Uint64 frameTime = SDL_GetTicks() - frameStart;
             if (frameDelay > frameTime) SDL_Delay(frameDelay - frameTime);
