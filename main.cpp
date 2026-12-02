@@ -24,8 +24,10 @@ private:
     int board[rows][columns] = {0};
     int frontBoard[rows][columns] = {0};
 
+    int firstMove[2] = {-1,-1};
+    bool isFirstMove = true;
 
-    const int bombCount = 200;
+    const int bombCount = 100;
     SDL_Texture *squareTexture = nullptr;
     SDL_Texture *selectedSquareTexture = nullptr;
     SDL_Texture *bombTexture = nullptr;
@@ -85,8 +87,7 @@ public:
     }
 
     int win =0;
-    int firstMove[2];
-    bool isFirstMove = true;
+
 
     void render() const {
         if (win==0) {
@@ -161,13 +162,15 @@ public:
         if (row<0 || row>=rows || column <0 || column>=columns) return;
 
         if (event.button.button == SDL_BUTTON_LEFT) {
-            firstMove[0] = row;
-            firstMove[1] = column;
+
             if (isFirstMove) {
-                isFirstMove = false;
+                firstMove[0] = row;
+                firstMove[1] = column;
                 std::cout << "First move " << firstMove[0] << " " << firstMove[1] << std::endl;
                 spawnBombs();
                 drawBoard();
+                isFirstMove = false;
+
             }
             if (frontBoard[row][column] == 2 || frontBoard[row][column] == -1) return;
             if (frontBoard[row][column] == -1) {
@@ -191,11 +194,11 @@ public:
         while (counter>0) {
             const int bombPosX = randint(0, columns-1);
             const int bombPosY = randint(0, rows-1);
-            if (bombPosX == firstMove[1] && bombPosY == firstMove[0] && isFirstMove) {std::cout<<"min";continue;}
+            if (bombPosX == firstMove[1] && bombPosY == firstMove[0]) {std::cout<<"min";continue;}
             if (board[bombPosX][bombPosY] != - 1) {
                 board[bombPosX][bombPosY] = -1;
                 counter--;
-            } else continue;
+            }
         }
     }
 
