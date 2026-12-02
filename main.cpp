@@ -133,7 +133,6 @@ public:
     }
 
     void drawFrontBoard() {
-        SDL_MouseButtonFlags mouseBtn = SDL_GetMouseState(nullptr,nullptr);
         for (int row = 0; row<rows; row++) {
             for (int column = 0; column<columns; column++) {
                 float mouseX, mouseY;
